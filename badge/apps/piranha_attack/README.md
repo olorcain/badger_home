@@ -24,7 +24,8 @@ before a piranha jumps.
 - There is no life meter: piranhas that bite you hang on. The first latches
   on to the man's knee and the second to his shoulder, and both keep wriggling
   for the rest of the game.
-- The third bite goes for his face and drags him overboard. The water churns
+- The third bite goes for his face and drags him overboard, with all three
+  piranhas still clinging on. The water churns
   with piranhas for a few seconds, then calms, leaving only his hat afloat.
   Your best score is saved on the badge.
 

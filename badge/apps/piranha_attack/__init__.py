@@ -27,6 +27,8 @@ fish_sheet = hw.load_sheet("assets/piranha.png", 6, 2)
 MAN_W, MAN_H = 44, 42
 MAN_X, MAN_Y = 54, 45
 FALL_SIZE = 48
+FALL_PIVOT = (22, 24)  # man-sprite pixel the fall frames rotate around
+FALL_ANGLES = (50, 90)  # tilt of each fall frame, degrees
 CANOE_X, CANOE_Y = 25, 63
 FISH_W, FISH_H = 20, 16
 FISH_MOUTH = {0: (17, 9), 1: (2, 9)}  # mouth position in the sprite per facing row
@@ -227,7 +229,7 @@ class Piranha:
                 self.state = WARN
                 self.t = 0
         elif self.state == ATTACHED:
-            self.x, self.y = self.attach_point(game.man)
+            self.x, self.y = game.attach_point(self)
         else:
             sec = dt / 1000
             self.vy += GRAVITY * sec
@@ -345,6 +347,7 @@ class Game:
         self.fall_side = LEFT
         self.fell = False
         self.splashed = False
+        self.cur_phase = None
         self.next_spawn = hw.ticks() + 900
 
     def splash(self, x, y, count=8, power=1.0):
@@ -402,13 +405,45 @@ class Game:
         self.next_spawn = now + interval + random.randint(-200, 300)
 
     def start_fall(self):
-        """The man topples overboard: every piranha lets go and drops into the river."""
+        """The man topples overboard. Latched piranhas keep biting and go in with him."""
         self.fell = True
         for fish in self.fish:
             if fish.state in (WARN, SWIM):
                 fish.done = True
-            elif fish.state in (ATTACHED, JUMP, OVER):
+            elif fish.state in (JUMP, OVER):
                 fish.launch(fish.side * random.randint(25, 55), -random.randint(40, 80), FALL, fish.y + 14)
+
+    def fall_pose(self, phase):
+        """Centre, sprite column and tilt (degrees) of the man while he topples."""
+        p = min(1.0, (phase - FALL_AT) / (SPLASH_AT - FALL_AT))
+        start = (MAN_X + MAN_W // 2, MAN_Y + MAN_H // 2)
+        end = ENTRY[self.fall_side]
+        x, y = arc(start, (end[0], end[1] - 4), p, 12)
+        col = 0 if p < 0.4 else 1
+        return x, y, col, self.fall_side * FALL_ANGLES[col]
+
+    def attach_point(self, fish):
+        """Sprite position that keeps a latched piranha's mouth on its body part."""
+        phase = self.cur_phase
+        mx, my = FISH_MOUTH[facing_row(fish.side)]
+        if phase is None or phase < FALL_AT:
+            left, right = ANCHORS[fish.part][self.man.pose()]
+            ax, ay = left if fish.side == LEFT else right
+            return MAN_X + ax - mx, MAN_Y + ay - my
+        # Rotate the anchor the same way the fall frames rotate the man.
+        left, right = ANCHORS[fish.part]["ouch"]
+        ax, ay = left if fish.side == LEFT else right
+        x, y, _, angle = self.fall_pose(min(phase, SPLASH_AT))
+        a = math.radians(angle)
+        sx, sy = ax - FALL_PIVOT[0], ay - FALL_PIVOT[1]
+        dx = sx * math.cos(a) - sy * math.sin(a)
+        dy = sx * math.sin(a) + sy * math.cos(a)
+        return x + dx - mx, y + dy - my
+
+    def draw_attached(self, now):
+        for fish in self.fish:
+            if fish.state == ATTACHED:
+                fish.draw(now)
 
     def update_churn(self, phase, dt):
         cx, cy = ENTRY[self.fall_side]
@@ -433,6 +468,7 @@ class Game:
     def update(self, now, dt):
         man = self.man
         phase = self.phase(now)
+        self.cur_phase = phase
         if phase is None and not man.busy():
             if hw.pressed(hw.LEFT_KEYS):
                 man.start(SWING, LEFT)
@@ -472,15 +508,12 @@ class Game:
     def over(self, now):
         return self.dying_at is not None and now - self.dying_at >= CALM_AT
 
-    def draw_falling(self, phase):
-        p = min(1.0, (phase - FALL_AT) / (SPLASH_AT - FALL_AT))
-        start = (MAN_X + MAN_W // 2, MAN_Y + MAN_H // 2)
-        end = ENTRY[self.fall_side]
-        x, y = arc(start, (end[0], end[1] - 4), p, 12)
-        col = 0 if p < 0.4 else 1
+    def draw_falling(self, phase, now):
+        x, y, col, _ = self.fall_pose(phase)
         row = 0 if self.fall_side == LEFT else 1
         half = FALL_SIZE // 2
         hw.blit_sprite(fall_sheet, col, row, x - half, y - half, FALL_SIZE, FALL_SIZE)
+        self.draw_attached(now)
 
     def draw_water_effects(self, phase, now):
         cx, cy = ENTRY[self.fall_side]
@@ -520,15 +553,17 @@ class Game:
         if phase is None or phase < FALL_AT:
             self.man.draw(now)
         elif phase < SPLASH_AT and behind:
-            self.draw_falling(phase)
+            self.draw_falling(phase, now)
         hw.blit(canoe_front, CANOE_X, CANOE_Y)
         if phase is not None and FALL_AT <= phase < SPLASH_AT and not behind:
-            self.draw_falling(phase)
+            self.draw_falling(phase, now)
         if phase is not None and not behind:
             self.draw_water_effects(phase, now)
+        falling = phase is not None and phase >= FALL_AT
         for fish in self.fish:
-            if fish.state not in (WARN, SWIM):
-                fish.draw(now)
+            if fish.state in (WARN, SWIM) or (falling and fish.state == ATTACHED):
+                continue
+            fish.draw(now)
         hw.set_pen(FOAM)
         for p in self.particles:
             hw.fill_rect(p[0], p[1], 1, 1)
