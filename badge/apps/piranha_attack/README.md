@@ -35,3 +35,6 @@ The same app runs on both badges. `compat.py` detects the Universe 2026 runtime
 (capacitive pads and runtime globals) and otherwise falls back to the Universe
 2025 Badgeware API and its physical A/B/C/Up/Down buttons. No Wi-Fi, extra
 hardware or `secrets.py` values are needed.
+
+Keep the art as 8-bit paletted PNGs: the 2025 firmware stores RGBA images at
+4 bytes per pixel, and the full set would not fit in its memory.
