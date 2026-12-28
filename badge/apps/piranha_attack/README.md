@@ -21,7 +21,12 @@ before a piranha jumps.
   then jumps back from that side.
 - Every swing or dodge must finish before you can start another, so you can't
   swing both ways at once.
-- Three bites and the game is over. Your best score is saved on the badge.
+- There is no life meter: piranhas that bite you hang on. The first latches
+  on to the man's knee and the second to his shoulder, and both keep wriggling
+  for the rest of the game.
+- The third bite goes for his face and drags him overboard. The water churns
+  with piranhas for a few seconds, then calms, leaving only his hat afloat.
+  Your best score is saved on the badge.
 
 ## Compatibility
 
